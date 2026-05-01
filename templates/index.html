@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+<title>CyberPort Scanner — Network Recon Tool</title>
+
+<meta name="description" content="CyberPort Scanner — Advanced cyberpunk-style port scanner built with Python and Flask. Scan open ports, detect services, and analyze networks.">
+<meta name="keywords" content="port scanner, cybersecurity, python, flask, network scanner, ethical hacking tool">
+<meta name="author" content="Durva Amin">
+
+<!-- Open Graph (WhatsApp, LinkedIn, Facebook preview) -->
+<meta property="og:title" content="CyberPort Scanner — Network Recon Tool">
+<meta property="og:description" content="Cyberpunk-style port scanner with live terminal UI, service detection, and banner grabbing.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="http://127.0.0.1:5000">
+<meta property="og:image" content="https://raw.githubusercontent.com/durva912/durva-portfolio/main/preview.png">
+
+<!-- Twitter preview -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CyberPort Scanner — Network Recon Tool">
+<meta name="twitter:description" content="Advanced port scanner with cyberpunk UI and real-time results.">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/durva912/durva-portfolio/main/preview.png">
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<!-- Favicon -->
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="apple-touch-icon" href="/static/favicon.ico">
+
+<style>
+  :root {
+    --neon: #00ff88;
+    --neon2: #00ccff;
+    --neon3: #ff0055;
+    --bg: #050a0e;
+    --bg2: #081015;
+    --bg3: #0a1820;
+    --panel: rgba(0,255,136,0.04);
+    --border: rgba(0,255,136,0.2);
+    --text: #c8ffe8;
+    --dim: #3a6b50;
+    --warn: #ffaa00;
+    --err: #ff3355;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    height:100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated grid background ── */
+  body::before {
+    content:'';
+    position:fixed; inset:0; z-index:0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridShift 20s linear infinite;
+    pointer-events:none;
+  }
+
+  @keyframes gridShift {
+    0%   { background-position: 0 0, 0 0; }
+    100% { background-position: 40px 40px, 40px 40px; }
+  }
+
+  /* ── Scanline overlay ── */
+  body::after {
+    content:'';
+    position:fixed; inset:0; z-index:1;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.07) 0px,
+      rgba(0,0,0,0.07) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+    animation: scanlines 8s linear infinite;
+  }
+
+  @keyframes scanlines {
+    0%   { background-position: 0 0; }
+    100% { background-position: 0 80px; }
+  }
+
+  /* ── Floating particles ── */
+  #particles {
+    position:fixed; inset:0; z-index:0;
+    pointer-events:none;
+    overflow:hidden;
+  }
+  .particle {
+    position:absolute;
+    width:2px; height:2px;
+    background: var(--neon);
+    border-radius:50%;
+    opacity:0;
+    animation: floatUp linear infinite;
+  }
+
+  @keyframes floatUp {
+    0%   { opacity:0; transform:translateY(0) scale(1); }
+    10%  { opacity:0.6; }
+    90%  { opacity:0.2; }
+    100% { opacity:0; transform:translateY(-100vh) scale(0.3); }
+  }
+
+  /* ── Layout ── */
+  .wrapper {
+    position:relative; z-index:2;
+    min-height:100vh;
+    display:flex; flex-direction:column;
+    align-items:center;
+    padding: 40px 20px 60px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align:center;
+    margin-bottom: 40px;
+    width:100%;
+  }
+
+  .logo-line {
+    display:flex; align-items:center; justify-content:center; gap:14px;
+    margin-bottom: 8px;
+  }
+
+  .logo-icon {
+    width:48px; height:48px;
+    border:2px solid var(--neon);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px;
+    box-shadow: 0 0 18px var(--neon), inset 0 0 18px rgba(0,255,136,0.1);
+    animation: iconPulse 3s ease-in-out infinite;
+    position:relative;
+    clip-path: polygon(12px 0%, 100% 0%, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0% 100%, 0% 12px);
+  }
+
+  @keyframes iconPulse {
+    0%,100% { box-shadow: 0 0 18px var(--neon), inset 0 0 18px rgba(0,255,136,0.1); }
+    50%     { box-shadow: 0 0 36px var(--neon), 0 0 60px rgba(0,255,136,0.3), inset 0 0 18px rgba(0,255,136,0.2); }
+  }
+
+  h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(24px, 5vw, 42px);
+    font-weight:900;
+    letter-spacing:0.12em;
+    color: var(--neon);
+    text-shadow: 0 0 20px var(--neon), 0 0 40px rgba(0,255,136,0.4);
+    animation: flicker 6s ease-in-out infinite;
+  }
+
+  @keyframes flicker {
+    0%,100% { opacity:1; }
+    92% { opacity:1; }
+    93% { opacity:0.7; }
+    94% { opacity:1; }
+    96% { opacity:0.8; }
+    97% { opacity:1; }
+  }
+
+  .tagline {
+    font-size:12px;
+    letter-spacing:0.3em;
+    color: var(--dim);
+    text-transform:uppercase;
+    margin-top:6px;
+  }
+
+  .status-bar {
+    display:flex; gap:24px; justify-content:center;
+    margin-top:16px;
+    font-size:11px;
+    letter-spacing:0.2em;
+    color: var(--dim);
+  }
+  .status-bar .dot {
+    display:inline-block; width:6px; height:6px;
+    background:var(--neon); border-radius:50%;
+    margin-right:6px;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100% {opacity:1;} 50% {opacity:0.2;} }
+
+  /* ── Panels ── */
+  .panel {
+    width:100%;
+    border:1px solid var(--border);
+    background: var(--panel);
+    backdrop-filter: blur(4px);
+    margin-bottom:20px;
+    position:relative;
+    clip-path: polygon(16px 0%, 100% 0%, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0% 100%, 0% 16px);
+  }
+
+  .panel-header {
+    display:flex; align-items:center; gap:10px;
+    padding:10px 18px;
+    border-bottom:1px solid var(--border);
+    background: rgba(0,255,136,0.03);
+    font-size:11px;
+    letter-spacing:0.25em;
+    color: var(--neon);
+    text-transform:uppercase;
+  }
+
+  .panel-header .ph-dot {
+    width:8px; height:8px; border-radius:50%;
+    background: var(--neon);
+    box-shadow: 0 0 8px var(--neon);
+  }
+
+  .panel-body {
+    padding:20px 24px;
+  }
+
+  /* ── Input grid ── */
+  .input-grid {
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:16px;
+    margin-bottom:20px;
+  }
+
+  @media (max-width:600px) {
+    .input-grid { grid-template-columns:1fr; }
+  }
+
+  .field {
+    display:flex; flex-direction:column; gap:6px;
+  }
+
+  label {
+    font-size:10px;
+    letter-spacing:0.3em;
+    color: var(--dim);
+    text-transform:uppercase;
+  }
+
+  input {
+    background: rgba(0,0,0,0.6);
+    border:1px solid var(--border);
+    color: var(--neon);
+    font-family: 'Share Tech Mono', monospace;
+    font-size:14px;
+    padding:10px 14px;
+    outline:none;
+    transition:all 0.2s;
+    clip-path: polygon(8px 0%, 100% 0%, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0% 100%, 0% 8px);
+  }
+
+  input:focus {
+    border-color: var(--neon);
+    box-shadow: 0 0 14px rgba(0,255,136,0.3);
+    background: rgba(0,255,136,0.05);
+  }
+
+  input::placeholder { color: var(--dim); }
+
+  /* ── Scan button ── */
+  .btn-row {
+    display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+  }
+
+  #scanBtn {
+    position:relative;
+    background: transparent;
+    border:1px solid var(--neon);
+    color: var(--neon);
+    font-family:'Orbitron', monospace;
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:0.2em;
+    padding:12px 32px;
+    cursor:pointer;
+    text-transform:uppercase;
+    transition:all 0.2s;
+    clip-path: polygon(10px 0%, 100% 0%, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0% 100%, 0% 10px);
+    overflow:hidden;
+  }
+
+  #scanBtn::before {
+    content:'';
+    position:absolute; inset:0;
+    background: linear-gradient(135deg, transparent 40%, rgba(0,255,136,0.1));
+    opacity:0;
+    transition:opacity 0.2s;
+  }
+
+  #scanBtn:hover::before { opacity:1; }
+
+  #scanBtn:hover {
+    box-shadow: 0 0 24px var(--neon), 0 0 50px rgba(0,255,136,0.3);
+    text-shadow: 0 0 10px var(--neon);
+  }
+
+  #scanBtn:active { transform:scale(0.97); }
+  #scanBtn:disabled {
+    opacity:0.4; cursor:not-allowed;
+  }
+
+  #scanBtn.scanning {
+    animation: scanPulse 0.8s ease-in-out infinite;
+    border-color: var(--neon2);
+    color: var(--neon2);
+  }
+
+  @keyframes scanPulse {
+    0%,100% { box-shadow: 0 0 10px var(--neon2); }
+    50%     { box-shadow: 0 0 30px var(--neon2), 0 0 60px rgba(0,204,255,0.3); }
+  }
+
+  #clearBtn {
+    background:transparent;
+    border:1px solid var(--dim);
+    color: var(--dim);
+    font-family:'Share Tech Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.15em;
+    padding:12px 22px;
+    cursor:pointer;
+    transition:all 0.2s;
+    clip-path: polygon(8px 0%, 100% 0%, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0% 100%, 0% 8px);
+  }
+
+  #clearBtn:hover {
+    border-color:var(--neon3);
+    color:var(--neon3);
+    box-shadow: 0 0 14px rgba(255,0,85,0.3);
+  }
+
+  /* ── Progress bar ── */
+  .progress-wrap {
+    margin-top:16px;
+    display:none;
+  }
+  .progress-wrap.active { display:block; }
+
+  .progress-label {
+    font-size:10px; letter-spacing:0.2em; color:var(--dim);
+    margin-bottom:6px;
+    display:flex; justify-content:space-between;
+  }
+
+  .progress-track {
+    width:100%; height:4px;
+    background: rgba(0,255,136,0.1);
+    position:relative; overflow:hidden;
+  }
+
+  .progress-fill {
+    height:100%;
+    background: linear-gradient(90deg, var(--neon), var(--neon2));
+    width:0%;
+    transition:width 0.1s linear;
+    box-shadow: 0 0 10px var(--neon);
+  }
+
+  .progress-fill::after {
+    content:'';
+    position:absolute; right:0; top:-2px;
+    width:6px; height:8px;
+    background:white;
+    box-shadow: 0 0 8px var(--neon), 0 0 20px var(--neon2);
+    border-radius:50%;
+  }
+
+  /* ── Terminal ── */
+  #terminal {
+    font-family:'Share Tech Mono', monospace;
+    font-size:13px;
+    line-height:1.8;
+    min-height:220px;
+    max-height:340px;
+    overflow-y:auto;
+    padding:4px 0;
+    color: #aaeecc;
+  }
+
+  #terminal::-webkit-scrollbar { width:4px; }
+  #terminal::-webkit-scrollbar-track { background:transparent; }
+  #terminal::-webkit-scrollbar-thumb { background:var(--dim); border-radius:2px; }
+
+  .t-line { display:block; white-space:pre-wrap; word-break:break-all; }
+  .t-line.open    { color: var(--neon);  text-shadow: 0 0 8px var(--neon); }
+  .t-line.closed  { color: var(--dim); }
+  .t-line.info    { color: var(--neon2); }
+  .t-line.warn    { color: var(--warn); }
+  .t-line.err     { color: var(--err);  text-shadow: 0 0 8px var(--err); }
+  .t-line.success { color: #00ffcc;     text-shadow: 0 0 10px #00ffcc; }
+  .t-line.dim     { color: #2a5040; }
+
+  .cursor {
+    display:inline-block;
+    width:8px; height:14px;
+    background:var(--neon);
+    vertical-align:text-bottom;
+    animation:cursorBlink 1s step-end infinite;
+    margin-left:2px;
+  }
+  @keyframes cursorBlink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+  /* ── Results ── */
+  .results-grid {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:16px;
+  }
+
+  @media (max-width:500px) {
+    .results-grid { grid-template-columns:1fr; }
+  }
+
+  .stat-box {
+    border:1px solid var(--border);
+    padding:14px 18px;
+    background:rgba(0,255,136,0.02);
+    clip-path: polygon(8px 0%,100% 0%,100% calc(100% - 8px),calc(100% - 8px) 100%,0% 100%,0% 8px);
+  }
+
+  .stat-label {
+    font-size:10px; letter-spacing:0.25em; color:var(--dim);
+    text-transform:uppercase; margin-bottom:4px;
+  }
+
+  .stat-value {
+    font-family:'Orbitron', monospace;
+    font-size:26px; font-weight:700;
+    color:var(--neon);
+    text-shadow:0 0 14px var(--neon);
+  }
+
+  .stat-value.highlight { color:var(--neon2); text-shadow:0 0 14px var(--neon2); }
+
+  /* ── Port table ── */
+  #portTable {
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+  }
+
+  #portTable th {
+    font-size:10px; letter-spacing:0.25em;
+    color:var(--dim); text-transform:uppercase;
+    padding:6px 12px; text-align:left;
+    border-bottom:1px solid var(--border);
+  }
+
+  #portTable td {
+    padding:9px 12px;
+    border-bottom:1px solid rgba(0,255,136,0.06);
+    vertical-align:top;
+  }
+
+  #portTable tr:hover td {
+    background:rgba(0,255,136,0.04);
+  }
+
+  .port-num {
+    font-family:'Orbitron', monospace;
+    font-weight:700;
+    color:var(--neon2);
+    font-size:14px;
+  }
+
+  .badge {
+    display:inline-block;
+    padding:2px 10px;
+    font-size:10px; letter-spacing:0.15em;
+    background:rgba(0,255,136,0.1);
+    border:1px solid rgba(0,255,136,0.3);
+    color:var(--neon);
+    clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%);
+  }
+
+  .banner-text {
+    font-size:11px; color:#3a7a5a;
+    margin-top:3px; font-style:italic;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:300px;
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align:center; padding:40px;
+    color:var(--dim); font-size:13px;
+    letter-spacing:0.15em;
+  }
+  .empty-icon { font-size:36px; margin-bottom:12px; opacity:0.3; }
+
+  /* ── Corner decoration ── */
+  .corner-tl, .corner-br {
+    position:absolute; width:12px; height:12px;
+  }
+  .corner-tl { top:0; left:0; border-top:2px solid var(--neon); border-left:2px solid var(--neon); }
+  .corner-br { bottom:0; right:0; border-bottom:2px solid var(--neon); border-right:2px solid var(--neon); }
+
+  /* ── Glitch on title hover ── */
+  h1:hover {
+    animation:glitch 0.3s linear;
+  }
+  @keyframes glitch {
+    0%   { text-shadow:0 0 20px var(--neon), 0 0 40px rgba(0,255,136,.4); clip-path:none; }
+    20%  { clip-path:polygon(0 30%,100% 30%,100% 50%,0 50%); transform:translate(-3px,0); text-shadow:-3px 0 var(--neon2); }
+    40%  { clip-path:polygon(0 70%,100% 70%,100% 80%,0 80%); transform:translate(3px,0); text-shadow:3px 0 var(--neon3); }
+    60%  { clip-path:none; transform:translate(0); }
+    100% { text-shadow:0 0 20px var(--neon), 0 0 40px rgba(0,255,136,.4); }
+  }
+
+  /* ── Alert ── */
+  #alertBox {
+    display:none;
+    border:1px solid var(--err);
+    background:rgba(255,51,85,0.08);
+    color:var(--err);
+    padding:10px 16px;
+    font-size:12px;
+    letter-spacing:0.1em;
+    margin-bottom:16px;
+    clip-path: polygon(8px 0%,100% 0%,100% calc(100% - 8px),calc(100% - 8px) 100%,0% 100%,0% 8px);
+  }
+  #alertBox.show { display:block; animation:fadeIn 0.3s; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+
+<div id="particles"></div>
+
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-line">
+      <div class="logo-icon">⬡</div>
+      <h1>CYBERPORT</h1>
+      <div class="logo-icon">⬡</div>
+    </div>
+    <p class="tagline">Network Reconnaissance Interface // v2.0</p>
+    <div class="status-bar">
+      <span><span class="dot"></span>SYSTEM ONLINE</span>
+      <span><span class="dot" style="animation-delay:0.5s"></span>SCANNER READY</span>
+      <span><span class="dot" style="animation-delay:1s"></span>BACKEND ACTIVE</span>
+    </div>
+  </header>
+
+  <!-- INPUT PANEL -->
+  <div class="panel">
+    <div class="corner-tl"></div><div class="corner-br"></div>
+    <div class="panel-header">
+      <div class="ph-dot"></div>
+      TARGET CONFIGURATION
+    </div>
+    <div class="panel-body">
+      <div id="alertBox"></div>
+      <div class="input-grid">
+        <div class="field">
+          <label>Target IP / Host</label>
+          <input id="ipInput" type="text" placeholder="127.0.0.1" spellcheck="false"/>
+        </div>
+        <div class="field">
+          <label>Start Port</label>
+          <input id="startPort" type="number" placeholder="1" min="1" max="65535" value="1"/>
+        </div>
+        <div class="field">
+          <label>End Port</label>
+          <input id="endPort" type="number" placeholder="1024" min="1" max="65535" value="1024"/>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="scanBtn" onclick="startScan()">▶ INITIALIZE SCAN</button>
+        <button id="clearBtn" onclick="clearAll()">✕ CLEAR</button>
+      </div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label">
+          <span id="progressLabel">SCANNING...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TERMINAL PANEL -->
+  <div class="panel">
+    <div class="corner-tl"></div><div class="corner-br"></div>
+    <div class="panel-header">
+      <div class="ph-dot" style="background:var(--neon2);box-shadow:0 0 8px var(--neon2)"></div>
+      TERMINAL OUTPUT
+    </div>
+    <div class="panel-body" style="padding:16px 24px">
+      <div id="terminal"><span class="t-line dim">&gt; CYBERPORT SCANNER READY. AWAITING TARGET INPUT...</span><span class="cursor"></span></div>
+    </div>
+  </div>
+
+  <!-- RESULTS PANEL -->
+  <div class="panel" id="resultsPanel" style="display:none">
+    <div class="corner-tl"></div><div class="corner-br"></div>
+    <div class="panel-header">
+      <div class="ph-dot" style="background:#00ffcc;box-shadow:0 0 8px #00ffcc"></div>
+      SCAN RESULTS
+    </div>
+    <div class="panel-body">
+      <div class="results-grid">
+        <div class="stat-box">
+          <div class="stat-label">Ports Scanned</div>
+          <div class="stat-value" id="totalScanned">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Open Ports</div>
+          <div class="stat-value highlight" id="openCount">—</div>
+        </div>
+      </div>
+      <div id="portTableWrap">
+        <div class="empty-state">
+          <div class="empty-icon">⬡</div>
+          NO OPEN PORTS DETECTED
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Particles ──────────────────────────────────────────────
+(function spawnParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 40; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.bottom = -(Math.random() * 200) + 'px';
+    p.style.animationDuration = (6 + Math.random() * 12) + 's';
+    p.style.animationDelay = (Math.random() * 10) + 's';
+    p.style.opacity = 0;
+    // Occasionally cyan particle
+    if (Math.random() > 0.7) p.style.background = '#00ccff';
+    container.appendChild(p);
+  }
+})();
+
+// ── Terminal engine ────────────────────────────────────────
+const terminal = document.getElementById('terminal');
+let typingQueue = [];
+let isTyping = false;
+
+function queueLine(text, cls = '', delay = 0) {
+  typingQueue.push({ text, cls, delay });
+  if (!isTyping) processQueue();
+}
+
+async function processQueue() {
+  if (!typingQueue.length) { isTyping = false; return; }
+  isTyping = true;
+  const { text, cls, delay } = typingQueue.shift();
+  if (delay) await sleep(delay);
+  await typeLineInTerminal(text, cls);
+  processQueue();
+}
+
+function typeLineInTerminal(text, cls) {
+  return new Promise(resolve => {
+    // Remove existing cursor
+    const oldCursor = terminal.querySelector('.cursor');
+    if (oldCursor) oldCursor.remove();
+
+    const span = document.createElement('span');
+    span.className = 't-line ' + cls;
+    terminal.appendChild(span);
+    terminal.appendChild(Object.assign(document.createElement('span'), { className: 'cursor' }));
+
+    let i = 0;
+    const speed = text.length > 60 ? 12 : 22;
+    const timer = setInterval(() => {
+      span.textContent += text[i];
+      i++;
+      terminal.scrollTop = terminal.scrollHeight;
+      if (i >= text.length) {
+        clearInterval(timer);
+        // Add newline span
+        const nl = document.createElement('span');
+        nl.textContent = '\n';
+        terminal.insertBefore(nl, terminal.querySelector('.cursor'));
+        resolve();
+      }
+    }, 1000 / speed);
+  });
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function clearTerminal() {
+  terminal.innerHTML = '<span class="cursor"></span>';
+  typingQueue = [];
+  isTyping = false;
+}
+
+// ── Progress bar ───────────────────────────────────────────
+let progressInterval = null;
+
+function startFakeProgress(durationMs) {
+  const wrap = document.getElementById('progressWrap');
+  const fill = document.getElementById('progressFill');
+  const pct  = document.getElementById('progressPct');
+  const lbl  = document.getElementById('progressLabel');
+  wrap.classList.add('active');
+  fill.style.width = '0%';
+  let progress = 0;
+  const steps = 120;
+  const step = 95 / steps; // go to 95% max; rest on complete
+  const interval = durationMs / steps;
+  progressInterval = setInterval(() => {
+    progress = Math.min(progress + step * (0.5 + Math.random()), 95);
+    fill.style.width = progress + '%';
+    pct.textContent = Math.floor(progress) + '%';
+    if (progress >= 30) lbl.textContent = 'PROBING PORTS...';
+    if (progress >= 60) lbl.textContent = 'ANALYZING SERVICES...';
+    if (progress >= 85) lbl.textContent = 'FINALIZING...';
+  }, interval);
+}
+
+function completeProgress() {
+  clearInterval(progressInterval);
+  const fill = document.getElementById('progressFill');
+  const pct  = document.getElementById('progressPct');
+  const lbl  = document.getElementById('progressLabel');
+  fill.style.width = '100%';
+  pct.textContent = '100%';
+  lbl.textContent = 'SCAN COMPLETE';
+  setTimeout(() => {
+    document.getElementById('progressWrap').classList.remove('active');
+    fill.style.width = '0%';
+  }, 2000);
+}
+
+// ── Alert box ──────────────────────────────────────────────
+function showAlert(msg) {
+  const box = document.getElementById('alertBox');
+  box.textContent = '⚠ ' + msg;
+  box.classList.add('show');
+  setTimeout(() => box.classList.remove('show'), 5000);
+}
+
+// ── Main scan ──────────────────────────────────────────────
+async function startScan() {
+  const ip    = document.getElementById('ipInput').value.trim();
+  const start = parseInt(document.getElementById('startPort').value) || 1;
+  const end   = parseInt(document.getElementById('endPort').value) || 1024;
+
+  // Client-side validation
+  if (!ip) { showAlert('Enter a target IP or hostname.'); return; }
+  if (isNaN(start) || isNaN(end) || start < 1 || end > 65535 || start > end) {
+    showAlert('Invalid port range. Use 1–65535, start ≤ end.'); return;
+  }
+  if (end - start > 2000) {
+    showAlert('Max 2000 ports per scan. Narrow your range.'); return;
+  }
+
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  btn.classList.add('scanning');
+  btn.textContent = '⟳ SCANNING...';
+
+  document.getElementById('resultsPanel').style.display = 'none';
+  clearTerminal();
+
+  // Terminal intro lines
+  queueLine('> ========================================', 'dim', 0);
+  queueLine('> CYBERPORT SCANNER v2.0', 'info', 80);
+  queueLine('> ========================================', 'dim', 60);
+  queueLine(`> [*] Target   : ${ip}`, 'info', 100);
+  queueLine(`> [*] Port Range: ${start} - ${end}`, 'info', 80);
+  queueLine(`> [*] Total Ports: ${end - start + 1}`, 'info', 80);
+  queueLine('> Initializing scanner modules...', '', 200);
+  queueLine('> Loading service fingerprint database...', '', 180);
+  queueLine('> Establishing socket connections...', '', 180);
+  queueLine('> ----------------------------------------', 'dim', 150);
+
+  // Estimate duration for fake progress (100ms per port approx, max 5s)
+  const estimate = Math.min((end - start + 1) * 80, 12000);
+  startFakeProgress(estimate);
+
+  // Live terminal log while waiting (simulated)
+  const samplePorts = samplePortsForLog(start, end, 8);
+  for (const p of samplePorts) {
+    queueLine(`> Scanning port ${p}...`, 'dim', 120);
+  }
+  queueLine('> ...', 'dim', 200);
+
+  try {
+    const res = await fetch('http://127.0.0.1:5000/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ip, start_port: start, end_port: end })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Scan failed');
+    }
+
+    const data = await res.json();
+    completeProgress();
+
+    // Clear queue and inject results
+    typingQueue = [];
+    isTyping = false;
+
+    queueLine('> ----------------------------------------', 'dim', 0);
+    queueLine(`> [✔] Resolved: ${data.resolved_ip}`, 'info', 80);
+    queueLine(`> [✔] Scan duration: ${data.elapsed_seconds}s`, 'info', 80);
+    queueLine('', '', 50);
+
+    if (data.open_ports.length === 0) {
+      queueLine('> [!] No open ports detected.', 'warn', 100);
+    } else {
+      for (const p of data.open_ports) {
+        const banner = p.banner ? ` | ${p.banner.substring(0, 40)}` : '';
+        queueLine(`> [OPEN] ${p.port} / ${p.service}${banner}`, 'open', 60);
+      }
+    }
+    queueLine('', '', 80);
+    queueLine(`> ========================================`, 'dim', 60);
+    queueLine(`> SCAN COMPLETE — ${data.open_count} open / ${data.total_scanned} scanned`, 'success', 80);
+    queueLine(`> ========================================`, 'dim', 60);
+
+    renderResults(data);
+  } catch (err) {
+    completeProgress();
+    typingQueue = [];
+    isTyping = false;
+    queueLine(`> [ERROR] ${err.message}`, 'err', 0);
+    queueLine('> Check: Is the Flask backend running on port 5000?', 'warn', 100);
+    showAlert(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('scanning');
+    btn.textContent = '▶ INITIALIZE SCAN';
+  }
+}
+
+function samplePortsForLog(start, end, n) {
+  const total = end - start + 1;
+  if (total <= n) return Array.from({ length: total }, (_, i) => start + i);
+  const step = Math.floor(total / n);
+  return Array.from({ length: n }, (_, i) => start + i * step);
+}
+
+// ── Render results table ───────────────────────────────────
+function renderResults(data) {
+  document.getElementById('resultsPanel').style.display = 'block';
+  document.getElementById('totalScanned').textContent = data.total_scanned;
+  document.getElementById('openCount').textContent = data.open_count;
+
+  const wrap = document.getElementById('portTableWrap');
+
+  if (data.open_ports.length === 0) {
+    wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">⬡</div>NO OPEN PORTS DETECTED</div>`;
+    return;
+  }
+
+  let rows = data.open_ports.map(p => `
+    <tr>
+      <td><span class="port-num">${p.port}</span></td>
+      <td><span class="badge">${p.service}</span></td>
+      <td style="color:var(--neon)">OPEN</td>
+      <td>${p.banner ? `<div class="banner-text">${escHtml(p.banner)}</div>` : '<span style="color:var(--dim)">—</span>'}</td>
+    </tr>
+  `).join('');
+
+  wrap.innerHTML = `
+    <table id="portTable">
+      <thead>
+        <tr>
+          <th>PORT</th><th>SERVICE</th><th>STATUS</th><th>BANNER</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+
+  // Animate rows in
+  wrap.querySelectorAll('tbody tr').forEach((tr, i) => {
+    tr.style.opacity = 0;
+    tr.style.transform = 'translateX(-10px)';
+    tr.style.transition = 'all 0.3s ease';
+    setTimeout(() => { tr.style.opacity = 1; tr.style.transform = 'none'; }, i * 80 + 200);
+  });
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Clear ──────────────────────────────────────────────────
+function clearAll() {
+  clearTerminal();
+  queueLine('> TERMINAL CLEARED. AWAITING TARGET INPUT...', 'dim');
+  document.getElementById('resultsPanel').style.display = 'none';
+  document.getElementById('ipInput').value = '';
+  document.getElementById('startPort').value = '1';
+  document.getElementById('endPort').value = '1024';
+  document.getElementById('alertBox').classList.remove('show');
+  clearInterval(progressInterval);
+  document.getElementById('progressWrap').classList.remove('active');
+}
+
+// ── Enter key shortcut ─────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !document.getElementById('scanBtn').disabled) startScan();
+});
+</script>
+</body>
+</html>
